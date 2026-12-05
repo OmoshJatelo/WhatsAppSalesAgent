@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsx watch apps/agent-server/src/index.ts",
     "build": "tsc --build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "vitest run",
     "lint": "eslint ."
   },
@@ -30,7 +30,6 @@
     "node": ">=20"
   },
   "dependencies": {
-    "pino-std-serializers": "^7.1.0",
-    "zod": "^4.6.7"
+    "dotenv": "^18.0.10"
   }
 }

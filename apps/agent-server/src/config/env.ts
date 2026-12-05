@@ -1,4 +1,6 @@
+import 'dotenv/config';
 import { z } from 'zod';
+import { AppError } from '../utils/errors.js';
 
 const envSchema = z.object({
   PORT: z.coerce.number().default(3000),
@@ -21,4 +23,17 @@ const envSchema = z.object({
   TELEGRAM_SELLER_CHAT_ID: z.string().min(1),
 });
 
-export const config = envSchema.parse(process.env);
+export function parseEnv(source: Record<string, string | undefined>): z.infer<typeof envSchema> {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    const issues = result.error.issues.map((issue) => {
+      const path = issue.path.join('.');
+      return path;
+    });
+    const uniqueIssues = [...new Set(issues)];
+    throw new AppError('INVALID_ENV', 'Missing or invalid environment variables: ' + uniqueIssues.join(', '));
+  }
+  return result.data;
+}
+
+export const config = parseEnv(process.env);

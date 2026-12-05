@@ -7,11 +7,19 @@ const redactPaths = [
   'res.headers["set-cookie"]',
 ];
 
-export const logger = pino({
-  level: process.env.LOG_LEVEL || 'info',
-  redact: { paths: redactPaths, censor: '[REDACTED]' },
-  transport: process.env.NODE_ENV !== 'production' ? { target: 'pino-pretty' } : undefined,
-});
+export function createLogger(destination?: pino.DestinationStream) {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const options: pino.LoggerOptions = {
+    level: process.env.LOG_LEVEL || 'info',
+    redact: { paths: redactPaths, censor: '[REDACTED]' },
+  };
+  if (!destination && !isProduction) {
+    options.transport = { target: 'pino-pretty' };
+  }
+  return pino(options, destination);
+}
+
+export const logger = createLogger();
 
 export function maskPhone(phone: string): string {
   if (phone.length <= 4) return '****';
