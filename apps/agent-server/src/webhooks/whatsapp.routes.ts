@@ -11,7 +11,13 @@ export function createWhatsappRouter(options: { verifyToken: string; appSecret: 
     const token = req.query['hub.verify_token'];
     const challenge = req.query['hub.challenge'];
 
-    if (mode === 'subscribe' && token === options.verifyToken && challenge) {
+    if (
+      typeof mode === 'string' &&
+      typeof token === 'string' &&
+      typeof challenge === 'string' &&
+      mode === 'subscribe' &&
+      token === options.verifyToken
+    ) {
       res.status(200).type('text/plain').send(challenge);
     } else {
       res.sendStatus(403);

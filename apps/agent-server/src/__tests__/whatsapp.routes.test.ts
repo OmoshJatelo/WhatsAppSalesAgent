@@ -64,6 +64,14 @@ describe('WhatsApp webhook GET (verification)', () => {
       .query({ 'hub.mode': 'subscribe', 'hub.verify_token': 'test_verify_token' });
     expect(res.status).toBe(403);
   });
+
+  it('returns 403 for repeated hub.challenge query param', async () => {
+    const app = createApp(testOptions);
+    const res = await request(app)
+      .get('/webhooks/whatsapp')
+      .query({ 'hub.mode': 'subscribe', 'hub.verify_token': 'test_verify_token', 'hub.challenge': ['a', 'b'] });
+    expect(res.status).toBe(403);
+  });
 });
 
 describe('WhatsApp webhook POST (events)', () => {

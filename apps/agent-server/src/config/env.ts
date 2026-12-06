@@ -1,4 +1,3 @@
-import 'dotenv/config';
 import { z } from 'zod';
 import { AppError } from '../utils/errors.js';
 
@@ -36,4 +35,6 @@ export function parseEnv(source: Record<string, string | undefined>): z.infer<ty
   return result.data;
 }
 
-export const config = parseEnv(process.env);
+export function loadConfig(): z.infer<typeof envSchema> {
+  return parseEnv(process.env);
+}

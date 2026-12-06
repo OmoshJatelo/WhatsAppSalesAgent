@@ -1,6 +1,9 @@
+import 'dotenv/config';
 import { createApp } from './app.js';
-import { config } from './config/env.js';
+import { loadConfig } from './config/env.js';
 import { logger } from './utils/logger.js';
+
+const config = loadConfig();
 
 const app = createApp({
   whatsapp: {

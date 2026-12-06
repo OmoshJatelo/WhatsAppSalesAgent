@@ -1,10 +1,13 @@
-const js = require('@eslint/js');
-const typescript = require('@typescript-eslint/eslint-plugin');
-const typescriptParser = require('@typescript-eslint/parser');
-const globals = require('globals');
+import js from '@eslint/js';
+import typescript from '@typescript-eslint/eslint-plugin';
+import typescriptParser from '@typescript-eslint/parser';
+import globals from 'globals';
 
-module.exports = [
+export default [
   js.configs.recommended,
+  {
+    ignores: ['node_modules', 'dist/**', '**/dist/**', '**/*.test.ts', '**/*.test.js', 'vitest.config.*', '**/*.d.ts'],
+  },
   {
     files: ['**/*.ts'],
     languageOptions: {
@@ -35,9 +38,6 @@ module.exports = [
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': 'off',
     },
-  },
-  {
-    ignores: ['node_modules', 'dist', '**/*.test.ts'],
   },
   {
     files: ['eslint.config.js'],
