@@ -361,6 +361,69 @@ describe('pricing.service', () => {
         expect(result.data.totalKes).toBeGreaterThanOrEqual(0);
       }
     });
+
+    // Defect 1: stockCount check after merge
+    it('rejects merged quantity exceeding stockCount with OUT_OF_STOCK', () => {
+      const lines: PricingLine[] = [
+        { product: { id: 'p1', name: 'Product 1' }, variant: makeVariant({ stockCount: 8 }), quantity: 5 },
+        { product: { id: 'p1', name: 'Product 1' }, variant: makeVariant({ stockCount: 8 }), quantity: 5 },
+      ];
+      const result = computeQuote(lines, 'CBD', makeConfig(), now);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('OUT_OF_STOCK');
+        expect(result.error.message).toContain('Product 1');
+      }
+    });
+
+    it('allows merged quantity equal to stockCount', () => {
+      const lines: PricingLine[] = [
+        { product: { id: 'p1', name: 'Product 1' }, variant: makeVariant({ stockCount: 10 }), quantity: 5 },
+        { product: { id: 'p1', name: 'Product 1' }, variant: makeVariant({ stockCount: 10 }), quantity: 5 },
+      ];
+      const result = computeQuote(lines, 'CBD', makeConfig(), now);
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.data.items).toHaveLength(1);
+        expect(result.data.items[0].quantity).toBe(10);
+      }
+    });
+
+    // Defect 3: chosen zone fee validation
+    it('rejects chosen zone with float feeKes with INVALID_INPUT', () => {
+      const lines: PricingLine[] = [makeLine()];
+      const config = makeConfig({
+        deliveryZones: [{ name: 'CBD', feeKes: 200.5 }],
+      });
+      const result = computeQuote(lines, 'CBD', config, now);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+    });
+
+    it('rejects chosen zone with negative feeKes with INVALID_INPUT', () => {
+      const lines: PricingLine[] = [makeLine()];
+      const config = makeConfig({
+        deliveryZones: [{ name: 'CBD', feeKes: -50 }],
+      });
+      const result = computeQuote(lines, 'CBD', config, now);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+    });
+
+    it('succeeds for valid zone even when another zone has bad fee', () => {
+      const lines: PricingLine[] = [makeLine()];
+      const config = makeConfig({
+        deliveryZones: [
+          { name: 'CBD', feeKes: 200 },
+          { name: 'Westlands', feeKes: -100 },
+        ],
+      });
+      const result = computeQuote(lines, 'CBD', config, now);
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.data.deliveryFeeKes).toBe(200);
+      }
+    });
   });
 
   describe('computeDiscountKes', () => {
@@ -418,6 +481,57 @@ describe('pricing.service', () => {
 
     it('returns false well before expiresAt', () => {
       expect(isQuoteExpired(expiresAt, baseTime)).toBe(false);
+    });
+
+    // Defect 2: fails open - invalid/empty expiresAt counts as expired
+    it('returns true for empty expiresAt string', () => {
+      expect(isQuoteExpired('', baseTime)).toBe(true);
+    });
+
+    it('returns true for unparseable expiresAt string', () => {
+      expect(isQuoteExpired('not a date', baseTime)).toBe(true);
+    });
+  });
+
+  describe('computeDiscountKes - Defect 3: rule validation', () => {
+    it('ignores rule with NaN percent', () => {
+      const result = computeDiscountKes(1000, 5, [
+        { minQuantity: 3, percent: NaN },
+        { minQuantity: 5, percent: 10 },
+      ]);
+      expect(result).toBe(100); // 10% of 1000 from valid rule
+    });
+
+    it('ignores rule with minQuantity 0', () => {
+      const result = computeDiscountKes(1000, 5, [
+        { minQuantity: 0, percent: 10 },
+        { minQuantity: 5, percent: 5 },
+      ]);
+      expect(result).toBe(50); // 5% of 1000 from valid rule
+    });
+
+    it('ignores rule with minQuantity 1.5', () => {
+      const result = computeDiscountKes(1000, 5, [
+        { minQuantity: 1.5, percent: 10 },
+        { minQuantity: 5, percent: 5 },
+      ]);
+      expect(result).toBe(50); // 5% of 1000 from valid rule
+    });
+
+    it('ignores rule with percent Infinity', () => {
+      const result = computeDiscountKes(1000, 5, [
+        { minQuantity: 3, percent: Infinity },
+        { minQuantity: 5, percent: 10 },
+      ]);
+      expect(result).toBe(100);
+    });
+
+    it('ignores rule with percent -Infinity', () => {
+      const result = computeDiscountKes(1000, 5, [
+        { minQuantity: 3, percent: -Infinity },
+        { minQuantity: 5, percent: 10 },
+      ]);
+      expect(result).toBe(100);
     });
   });
 });

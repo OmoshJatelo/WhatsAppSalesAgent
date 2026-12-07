@@ -50,10 +50,21 @@ function findDeliveryZone(area: string, zones: DeliveryZone[]): DeliveryZone | u
   return zones.find((zone) => zone.name.trim().toLowerCase() === normalizedArea);
 }
 
+function validateFeeKes(feeKes: number): boolean {
+  return Number.isInteger(feeKes) && feeKes >= 0;
+}
+
+function validateDiscountRule(rule: DiscountRule): boolean {
+  return Number.isInteger(rule.minQuantity) && rule.minQuantity >= 1 && Number.isFinite(rule.percent);
+}
+
 export function computeDiscountKes(subtotalKes: number, totalQuantity: number, rules: DiscountRule[]): number {
   let bestDiscount = 0;
 
   for (const rule of rules) {
+    if (!validateDiscountRule(rule)) {
+      continue;
+    }
     if (rule.minQuantity <= totalQuantity) {
       const cappedPercent = Math.min(Math.max(rule.percent, 0), MAX_DISCOUNT_PERCENT);
       const discount = Math.floor(subtotalKes * cappedPercent / 100);
@@ -68,6 +79,9 @@ export function computeDiscountKes(subtotalKes: number, totalQuantity: number, r
 
 export function isQuoteExpired(expiresAt: string, now: Date): boolean {
   const expires = new Date(expiresAt);
+  if (Number.isNaN(expires.getTime())) {
+    return true;
+  }
   return now >= expires;
 }
 
@@ -114,23 +128,13 @@ export function computeQuote(
       };
     }
 
-    // Check stock
+    // Check inStock flag per line (can stay per line as per spec)
     if (!line.variant.inStock) {
       return {
         ok: false,
         error: {
           code: 'OUT_OF_STOCK',
           message: `Product "${line.product.name}" variant "${line.variant.label}" is out of stock`,
-        },
-      };
-    }
-
-    if (line.variant.stockCount !== undefined && line.variant.stockCount < line.quantity) {
-      return {
-        ok: false,
-        error: {
-          code: 'OUT_OF_STOCK',
-          message: `Product "${line.product.name}" variant "${line.variant.label}" has insufficient stock (${line.variant.stockCount} available)`,
         },
       };
     }
@@ -148,7 +152,7 @@ export function computeQuote(
     }
   }
 
-  // Validate merged quantities
+  // Validate merged quantities and check stockCount against merged quantity
   for (const [, line] of mergedLines) {
     if (!validateQuantity(line.quantity)) {
       return {
@@ -156,6 +160,17 @@ export function computeQuote(
         error: {
           code: 'INVALID_INPUT',
           message: `Merged quantity for product "${line.product.name}" variant "${line.variant.label}" exceeds ${MAX_QUANTITY}`,
+        },
+      };
+    }
+
+    // Check stockCount against merged quantity
+    if (line.variant.stockCount !== undefined && line.variant.stockCount < line.quantity) {
+      return {
+        ok: false,
+        error: {
+          code: 'OUT_OF_STOCK',
+          message: `Product "${line.product.name}" variant "${line.variant.label}" has insufficient stock (${line.variant.stockCount} available)`,
         },
       };
     }
@@ -172,6 +187,17 @@ export function computeQuote(
       error: {
         code: 'NOT_FOUND',
         message: `Unknown delivery area. Valid zones: ${validZones}`,
+      },
+    };
+  }
+
+  // Validate chosen zone feeKes
+  if (!validateFeeKes(zone.feeKes)) {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: `Delivery fee must be a non-negative integer`,
       },
     };
   }
