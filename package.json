@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "tsx watch apps/agent-server/src/index.ts",
+    "dev": "npm run dev --workspace=@wa-sales-agent/agent-server",
     "build": "tsc --build",
     "typecheck": "tsc --build",
     "test": "vitest run",
